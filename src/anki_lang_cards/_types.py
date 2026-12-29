@@ -357,12 +357,9 @@ class Word:
         else:
             example_sentences = ""
 
-        if not require_rank:
-            rank = self.rank or ""
-        elif not self.rank:
+        if require_rank and self.rank is None:
             raise ValueError(f"Rank required but not specified for {self}")
-        else:
-            rank = self.rank
+        rank = self.rank if self.rank is not None else ""
 
         if self.sentence_source is not None:
             # json_for_anki_field rather than to_json: this lands in an Anki
