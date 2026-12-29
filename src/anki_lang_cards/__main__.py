@@ -344,17 +344,6 @@ async def main():
 
     if args.exported_deck is not None:
         current_deck = anki_import.load_anki_words(args.exported_deck)
-        start_rank_at = args.start_rank_at
-        if start_rank_at is None:
-            start_rank_at = (
-                max(
-                    itertools.chain(
-                        (word.rank for word in current_deck),
-                        (word.rank for word in output_words),
-                    )
-                )
-                + 1
-            )
     else:
         print("Loading words from Anki Connect")
         note_cache = anki_import.NoteCache(args.note_cache)
@@ -364,16 +353,6 @@ async def main():
             )
             current_deck = list(current_deck_notes.values())
         print(f"Loaded {len(current_deck)} words")
-
-        async with anki_import.create_client() as client:
-            if not args.start_rank_at:
-                print("Determining next rank")
-                start_rank_at = (
-                    await client.find_highest_rank(deck_name, max_range=len(words)) + 1
-                )
-                print(f"Starting with {start_rank_at}")
-            else:
-                start_rank_at = args.start_rank_at
 
     config_file = pathlib.Path(args.config)
     if not config_file.exists():
@@ -459,7 +438,33 @@ async def main():
     )
     diff_words = list(classified.to_llm)
 
-    rank = start_rank_at or 5001
+    rank = args.start_rank_at
+    if rank is None:
+        # The last diff may not have been imported yet. Its ranks are already
+        # reserved, even when Anki Connect knows nothing about those notes.
+        highest = max(
+            (
+                w.rank
+                for w in itertools.chain(current_deck, output_words, selected)
+                if w.rank is not None
+            ),
+            default=0,
+        )
+        if args.exported_deck is None:
+            # Splitting one input can create several cards needing fresh ranks.
+            needed = sum(
+                w.rank is None
+                for w in itertools.chain(diff_words, classified.include_directly)
+            )
+            if needed:
+                print("Determining next rank")
+                async with anki_import.create_client() as client:
+                    deck_rank = await client.find_highest_rank(
+                        deck_name, max_range=needed
+                    )
+                highest = max(highest, deck_rank)
+        rank = highest + 1
+        print(f"Starting with {rank}")
 
     # TODO: Check size here as well
     # By default new CSVs start with Anki file directives, which configure
@@ -521,7 +526,7 @@ async def main():
                     word = conflict_resolver.merge_word_set(
                         diff_words_lookup.lookup(word)
                     )
-                    if not word.rank:
+                    if word.rank is None:
                         word.rank = rank
                         rank += 1
                         diff_words_lookup.add(word)

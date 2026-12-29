@@ -103,6 +103,11 @@ options:
 
 To better merge with the existing deck, you should either be running [Anki Connect](https://ankiweb.net/shared/info/2055492159) or export the deck from Anki in text format (TSV) and provide the path to the exported deck with the `--exported-deck` option. If you are running Anki Connect, it will automatically find any existing cards to be updated and the rank for the next card. For the moment, you still need to manually import the CSV that is produced by this script.
 
+New ranks account for both the deck and the existing output CSV, so you can
+run the script again before importing a previous diff. Use the same output
+path between runs. An explicit `--start-rank-at` (including `0`) overrides
+automatic allocation.
+
 ### Org mode to CSV converter
 
 If you are using org mode like I am, keep a file that looks like this:
